@@ -27,7 +27,7 @@ jobs:
 
       - name: Locate Project Root and Generate Debug Keystore
         run: |
-          GRADLEW_PATH= $(find project_src -name "gradlew" | head -n 1)           PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+          GRADLEW_PATH=$(find project_src -name "gradlew" | head -n 1)           PROJECT_DIR=$(dirname "$GRADLEW_PATH")
           chmod +x "$GRADLEW_PATH"
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           if [ ! -f "$PROJECT_DIR/debug.keystore" ]; then
