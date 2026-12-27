@@ -1,0 +1,29 @@
+name: Build Quran APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - run: |
+          pip install -q gdown
+          gdown 1jIXPFJtjFUzpvJT1Vs7qYe1NZ1-G9Pm- -O http://project.zip
+          mkdir -p project_src
+          unzip -q http://project.zip -d project_src
+          GRADLE_DIR=$(find project_src -name 'settings.gradle_' -exec dirname {} \; | head -n 1)
+          cd "$GRADLE_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quran-Research-Offline-APK
+          path: "__/_.apk"
+
+اوپر والی پہلی دو لائنیں کاپی نہ کرنا، صرف name: سے لے کر آخر تک کاپی کرنا۔
