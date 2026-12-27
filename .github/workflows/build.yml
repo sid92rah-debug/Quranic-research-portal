@@ -43,7 +43,7 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Upload APK to Artifacts
-        uses: actions/uploa TVd-artifact@v4
+        uses: actions/upload-artifact@v4
         with:
           name: Quran-Research-Portal-APK
-          path: "*_/build/outputs/apk/debug/_.apk"
+          path: "**/build/outputs/apk/debug/*.apk"
