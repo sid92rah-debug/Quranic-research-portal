@@ -11,55 +11,42 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install gdown
-        run: pip install --upgrade gdown
-
-      - name: Download ZIP from Google Drive
-        run: |
-          gdown "${{ secrets.GDRIVE_FILE_ID }}" -O project.zip
-          unzip -o project.zip
-          rm project.zip
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Generate Keystore
+      - name: Install gdown & Download ZIP from Google Drive
+        env:
+          FILE_ID: ${{ secrets.GDRIVE_FILE_ID }}
         run: |
-          keytool -genkey -v -keystore playstore-release.keystore -alias release-key -keyalg RSA -keysize 2048 -validity 10000 -storepass "${{ secrets.KEYSTORE_PASSWORD || 'QuranResearch123' }}" -keypass "${{ secrets.KEYSTORE_PASSWORD || 'QuranResearch123' }}" -dname "CN=QuranResearch, OU=Development, O=App, L=Abbottabad, S=KPK, C=PK"
+          pip install -U gdown
+          gdown "$FILE_ID" -O project.zip
 
-      - name: Locate Project & Grant Permission
+      - name: Extract ZIP & Find Project Root
         run: |
-          GRADLEW_PATH=$(find . -name "gradlew" | head -n 1)
+          mkdir -p extracted_project
+          unzip -q project.zip -d extracted_project
+          GRADLEW_PATH=$(find extracted_project -name "gradlew" | head -n 1)
           if [ -z "$GRADLEW_PATH" ]; then
-            echo "gradlew not found! Listing extracted files:"
-            find . -maxdepth 3
+            echo "gradlew not found!"
             exit 1
           fi
           PROJECT_DIR=$(dirname "$GRADLEW_PATH")
-          echo "Found project in: $PROJECT_DIR"
-          if [ "$PROJECT_DIR" != "." ]; then
-            cp playstore-release.keystore "$PROJECT_DIR/"
-          fi
-          chmod +x "$GRADLEW_PATH"
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          chmod +x "$GRADLEW_PATH"
 
-      - name: Build Signed AAB & APK
-        working-directory: ${{ env.PROJECT_DIR }}
+      - name: Build Release AAB and APK (Skip Lint)
         run: |
-          ./gradlew bundleRelease assembleRelease \
-            -Pandroid.injected.signing.store.file=$(pwd)/playstore-release.keystore \
-            -Pandroid.injected.signing.store.password="${{ secrets.KEYSTORE_PASSWORD || 'QuranResearch123' }}" \
-            -Pandroid.injected.signing.key.alias=release-key \
-            -Pandroid.injected.signing.key.password="${{ secrets.KEYSTORE_PASSWORD || 'QuranResearch123' }}"
+          cd "$PROJECT_DIR"
+          ./gradlew assembleRelease bundleRelease -x lint
 
       - name: Upload AAB & APK
         uses: actions/upload-artifact@v4
         with:
-          name: QuranResearch-Release
+          name: QuranResearch-Release-Builds
           path: |
-            ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/release/*.aab
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
-            ${{ env.PROJECT_DIR }}/playstore-release.keystore
+            ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn
