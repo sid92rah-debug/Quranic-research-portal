@@ -37,13 +37,59 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           chmod +x "$GRADLEW_PATH"
 
-      - name: Disable Lint Abort in Gradle
+      - name: Configure Lint & Clean Release Signing
         run: |
           cd "$PROJECT_DIR"
+          keytool -genkey -v -keystore release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias release-alias -storepass 123456 -keypass 123456 -dname "CN=QuranPortal, OU=Dev, O=QuranPortal, L=Abbottabad, S=KP, C=PK"
+          
           if [ -f "app/build.gradle" ]; then
-            printf "\nandroid {\n    lint {\n        abortOnError false\n        checkReleaseBuilds false\n    }\n}\n" >> app/build.gradle
+            sed -i 's/signingConfig signingConfigs.release//g' app/build.gradle
+            cat << 'EOF' >> app/build.gradle
+
+          android {
+              lint {
+                  abortOnError false
+                  checkReleaseBuilds false
+              }
+              signingConfigs {
+                  autoRelease {
+                      storeFile file("${rootDir}/release-key.jks")
+                      storePassword "123456"
+                      keyAlias "release-alias"
+                      keyPassword "123456"
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.autoRelease
+                  }
+              }
+          }
+          EOF
           elif [ -f "app/build.gradle.kts" ]; then
-            printf "\nandroid {\n    lint {\n        abortOnError = false\n        checkReleaseBuilds = false\n    }\n}\n" >> app/build.gradle.kts
+            sed -i 's/signingConfig = signingConfigs.getByName("release")//g' app/build.gradle.kts
+            cat << 'EOF' >> app/build.gradle.kts
+
+          android {
+              lint {
+                  abortOnError = false
+                  checkReleaseBuilds = false
+              }
+              signingConfigs {
+                  create("autoRelease") {
+                      storeFile = file("${rootDir}/release-key.jks")
+                      storePassword = "123456"
+                      keyAlias = "release-alias"
+                      keyPassword = "123456"
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("autoRelease")
+                  }
+              }
+          }
+          EOF
           fi
 
       - name: Build Release AAB and APK
