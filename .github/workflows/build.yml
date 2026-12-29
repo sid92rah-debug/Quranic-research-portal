@@ -32,14 +32,19 @@ jobs:
 
       - name: Locate Project & Grant Permission
         run: |
-          if [ ! -f "./gradlew" ]; then
-            SUBDIR=$(find . -maxdepth 2 -name "gradlew" -printf "%h\n" | head -n 1)
-            cp playstore-release.keystore "$SUBDIR/"
-            echo "PROJECT_DIR=$SUBDIR" >> $GITHUB_ENV
-          else
-            echo "PROJECT_DIR=." >> $GITHUB_ENV
+          GRADLEW_PATH=$(find . -name "gradlew" | head -n 1)
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "gradlew not found! Listing extracted files:"
+            find . -maxdepth 3
+            exit 1
           fi
-          chmod +x ${{ env.PROJECT_DIR }}/gradlew
+          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+          echo "Found project in: $PROJECT_DIR"
+          if [ "$PROJECT_DIR" != "." ]; then
+            cp playstore-release.keystore "$PROJECT_DIR/"
+          fi
+          chmod +x "$GRADLEW_PATH"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
       - name: Build Signed AAB & APK
         working-directory: ${{ env.PROJECT_DIR }}
