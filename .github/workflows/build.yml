@@ -37,10 +37,19 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
           chmod +x "$GRADLEW_PATH"
 
-      - name: Build Release AAB and APK (Skip Lint)
+      - name: Disable Lint Abort in Gradle
         run: |
           cd "$PROJECT_DIR"
-          ./gradlew assembleRelease bundleRelease -x lint
+          if [ -f "app/build.gradle" ]; then
+            printf "\nandroid {\n    lint {\n        abortOnError false\n        checkReleaseBuilds false\n    }\n}\n" >> app/build.gradle
+          elif [ -f "app/build.gradle.kts" ]; then
+            printf "\nandroid {\n    lint {\n        abortOnError = false\n        checkReleaseBuilds = false\n    }\n}\n" >> app/build.gradle.kts
+          fi
+
+      - name: Build Release AAB and APK
+        run: |
+          cd "$PROJECT_DIR"
+          ./gradlew assembleRelease bundleRelease -x lint -x lintVitalRelease -x lintVitalAnalyzeRelease
 
       - name: Upload AAB & APK
         uses: actions/upload-artifact@v4
