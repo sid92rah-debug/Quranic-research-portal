@@ -1,0 +1,60 @@
+name: Build Clean AAB & APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install gdown
+        run: pip install --upgrade gdown
+
+      - name: Download ZIP from Google Drive
+        run: |
+          gdown "${{ secrets.GDRIVE_FILE_ID }}" -O project.zip
+          unzip -o project.zip
+          rm project.zip
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Generate Keystore
+        run: |
+          keytool -genkey -v -keystore playstore-release.keystore -alias release-key -keyalg RSA -keysize 2048 -validity 10000 -storepass "${{ secrets.KEYSTORE_PASSWORD || 'QuranResearch123' }}" -keypass "${{ secrets.KEYSTORE_PASSWORD || 'QuranResearch123' }}" -dname "CN=QuranResearch, OU=Development, O=App, L=Abbottabad, S=KPK, C=PK"
+
+      - name: Locate Project & Grant Permission
+        run: |
+          if [ ! -f "./gradlew" ]; then
+            SUBDIR=$(find . -maxdepth 2 -name "gradlew" -printf "%h\n" | head -n 1)
+            cp playstore-release.keystore "$SUBDIR/"
+            echo "PROJECT_DIR=$SUBDIR" >> $GITHUB_ENV
+          else
+            echo "PROJECT_DIR=." >> $GITHUB_ENV
+          fi
+          chmod +x ${{ env.PROJECT_DIR }}/gradlew
+
+      - name: Build Signed AAB & APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          ./gradlew bundleRelease assembleRelease \
+            -Pandroid.injected.signing.store.file=$(pwd)/playstore-release.keystore \
+            -Pandroid.injected.signing.store.password="${{ secrets.KEYSTORE_PASSWORD || 'QuranResearch123' }}" \
+            -Pandroid.injected.signing.key.alias=release-key \
+            -Pandroid.injected.signing.key.password="${{ secrets.KEYSTORE_PASSWORD || 'QuranResearch123' }}"
+
+      - name: Upload AAB & APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuranResearch-Release
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/release/*.aab
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
+            ${{ env.PROJECT_DIR }}/playstore-release.keystore
